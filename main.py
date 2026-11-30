@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import filedialog, messagebox
-from PIL import Image, ImageTk, ImageOps
+from PIL import Image, ImageTk, ImageOps, ImageEnhance
 
 BG = "#ECE9D8"
 BLUE = "#316AC5"
@@ -14,7 +14,8 @@ CHARSETS = {
     "Blocks": "█▓▒░ ",
     "Numbers": "9876543210 ",
     "Letters": "WMB8&%$#*+=-:. ",
-    "Simple": "#@+-. "
+    "Simple": "#@+-. ",
+    "Mix": "@W█%B▓8M&▒$#*+=░-:. "
 }
 
 SIZE_PRESETS = {
@@ -30,16 +31,17 @@ class XPAsciiConverter:
     def __init__(self, root):
         self.root = root
         self.root.title("Image to Text Art Converter")
-        self.root.geometry("1050x740")
-        self.root.minsize(850, 600)
+        self.root.geometry("1050x780")
+        self.root.minsize(850, 620)
         self.root.configure(bg=BG)
 
         self.image = None
         self.preview_photo = None
         self.width_value = tk.IntVar(value=80)
         self.charset_value = tk.StringVar(value="Standard ASCII")
-        self.invert_value = tk.BooleanVar(value=False)
+        self.invert_value = tk.BooleanVar(value=True)
         self.size_value = tk.StringVar(value="Medium")
+        self.contrast_value = tk.IntVar(value=100)
 
         self.build_interface()
 
@@ -115,7 +117,8 @@ class XPAsciiConverter:
             bd=2,
             padx=5,
             pady=5,
-            undo=True
+            undo=True,
+            insertbackground=BLACK
         )
 
         output_scroll_y = tk.Scrollbar(
@@ -223,9 +226,9 @@ class XPAsciiConverter:
 
         invert_check = tk.Checkbutton(
             settings_inner,
-            text="Invert Colors",
+            text="Black Background",
             variable=self.invert_value,
-            command=self.convert_image,
+            command=self.update_output_colors,
             bg=BG,
             activebackground=BG,
             font=FONT
@@ -234,6 +237,41 @@ class XPAsciiConverter:
             row=1,
             column=2,
             columnspan=2,
+            pady=(8, 0),
+            sticky="w"
+        )
+
+        tk.Label(
+            settings_inner,
+            text="Contrast:",
+            bg=BG,
+            font=FONT
+        ).grid(row=2, column=0, pady=(8, 0), sticky="w")
+
+        self.contrast_label = tk.Label(
+            settings_inner,
+            text="100%",
+            bg=BG,
+            font=FONT,
+            width=13
+        )
+        self.contrast_label.grid(row=2, column=1, pady=(8, 0), sticky="w")
+
+        self.contrast_slider = tk.Scale(
+            settings_inner,
+            from_=0,
+            to=300,
+            orient="horizontal",
+            variable=self.contrast_value,
+            command=self.update_contrast,
+            bg=BG,
+            highlightthickness=0,
+            length=300
+        )
+        self.contrast_slider.grid(
+            row=2,
+            column=2,
+            columnspan=3,
             pady=(8, 0),
             sticky="w"
         )
@@ -341,6 +379,27 @@ class XPAsciiConverter:
         if self.image is not None:
             self.convert_image()
 
+    def update_contrast(self, value):
+        contrast = int(float(value))
+        self.contrast_label.config(text=f"{contrast}%")
+
+        if self.image is not None:
+            self.convert_image()
+
+    def update_output_colors(self):
+        if self.invert_value.get():
+            self.output.config(
+                bg="black",
+                fg="white",
+                insertbackground="white"
+            )
+        else:
+            self.output.config(
+                bg="white",
+                fg="black",
+                insertbackground="black"
+            )
+
     def convert_image(self, value=None):
         if self.image is None:
             return
@@ -359,11 +418,11 @@ class XPAsciiConverter:
                 Image.Resampling.LANCZOS
             )
 
+            contrast_amount = self.contrast_value.get() / 100
+            contrast = ImageEnhance.Contrast(resized)
+            resized = contrast.enhance(contrast_amount)
+
             grayscale = ImageOps.grayscale(resized)
-
-            if self.invert_value.get():
-                grayscale = ImageOps.invert(grayscale)
-
             pixels = list(grayscale.getdata())
             result = []
 
@@ -382,6 +441,7 @@ class XPAsciiConverter:
 
             self.output.delete("1.0", "end")
             self.output.insert("1.0", art)
+            self.update_output_colors()
 
             self.status.config(
                 text=f"Conversion complete - {width} x {height} characters"
